@@ -1,0 +1,342 @@
+/* ==========================================================================
+   BetTax - Stress-Free Betting & Event Contract Tax App
+   Tailwind + Custom Theme Enhancements
+   ========================================================================== */
+
+:root {
+  --primary: #10b981;
+  --primary-hover: #059669;
+  --secondary: #6366f1;
+  --dark-bg: #0b0f19;
+  --card-bg: #111827;
+  --card-border: #1f2937;
+  --text-main: #f9fafb;
+  --text-muted: #9ca3af;
+  --accent-gold: #f59e0b;
+  --accent-crimson: #ef4444;
+  --accent-cyan: #06b6d4;
+  --accent-kalshi: #00d26a;
+  --accent-polymarket: #a855f7;
+  --accent-dk: #53d337;
+  --accent-fd: #1185fe;
+  --accent-mgm: #c5a059;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background-color: #0b0f19;
+  color: #f9fafb;
+  min-height: 100vh;
+}
+
+/* Glassmorphism accents */
+.glass-panel {
+  background: rgba(17, 24, 39, 0.85);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.glass-card {
+  background: linear-gradient(135deg, rgba(26, 34, 52, 0.6) 0%, rgba(17, 24, 39, 0.9) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+/* Custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #0f172a;
+}
+::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
+/* Badge glow effects */
+.glow-green {
+  box-shadow: 0 0 15px rgba(16, 185, 129, 0.25);
+}
+.glow-amber {
+  box-shadow: 0 0 15px rgba(245, 158, 11, 0.25);
+}
+.glow-red {
+  box-shadow: 0 0 15px rgba(239, 68, 68, 0.25);
+}
+.glow-cyan {
+  box-shadow: 0 0 15px rgba(6, 182, 212, 0.25);
+}
+.glow-purple {
+  box-shadow: 0 0 15px rgba(99, 102, 241, 0.25);
+}
+
+/* Pulse animation for live sync status */
+@keyframes pulse-ring {
+  0% { transform: scale(0.95); opacity: 0.8; }
+  50% { transform: scale(1.1); opacity: 0.4; }
+  100% { transform: scale(0.95); opacity: 0.8; }
+}
+
+.pulse-indicator {
+  animation: pulse-ring 2s infinite ease-in-out;
+}
+
+/* Smooth modal transitions */
+.modal-backdrop {
+  background-color: rgba(3, 7, 18, 0.75);
+  backdrop-filter: blur(4px);
+}
+
+/* Number input spinner removal for sleek look */
+input[type=number]::-webkit-inner-spin-button, 
+input[type=number]::-webkit-outer-spin-button { 
+  -webkit-appearance: none; 
+  margin: 0; 
+}
+input[type=number] {
+  -moz-appearance: textfield;
+}
+
+/* Platform tags */
+.platform-kalshi {
+  background: rgba(0, 210, 106, 0.15);
+  color: #00d26a;
+  border: 1px solid rgba(0, 210, 106, 0.3);
+}
+.platform-draftkings {
+  background: rgba(83, 211, 55, 0.15);
+  color: #53d337;
+  border: 1px solid rgba(83, 211, 55, 0.3);
+}
+.platform-fanduel {
+  background: rgba(17, 133, 254, 0.15);
+  color: #38bdf8;
+  border: 1px solid rgba(17, 133, 254, 0.3);
+}
+.platform-betmgm {
+  background: rgba(197, 160, 89, 0.15);
+  color: #f6d365;
+  border: 1px solid rgba(197, 160, 89, 0.3);
+}
+.platform-polymarket {
+  background: rgba(168, 85, 247, 0.15);
+  color: #c084fc;
+  border: 1px solid rgba(168, 85, 247, 0.3);
+}
+.platform-forecastex {
+  background: rgba(6, 182, 212, 0.15);
+  color: #22d3ee;
+  border: 1px solid rgba(6, 182, 212, 0.3);
+}
+.platform-robinhood {
+  background: rgba(132, 204, 22, 0.15);
+  color: #a3e635;
+  border: 1px solid rgba(132, 204, 22, 0.3);
+}
+.platform-predictit {
+  background: rgba(244, 63, 94, 0.15);
+  color: #fb7185;
+  border: 1px solid rgba(244, 63, 94, 0.3);
+}
+
+/* Higher contrast for dense dashboard and ledger copy. */
+#tab-dashboard .text-gray-400,
+#tab-ledger .text-gray-400 {
+  color: #c0cad8 !important;
+}
+
+#tab-dashboard .text-gray-500,
+#tab-ledger .text-gray-500 {
+  color: #a8b4c5 !important;
+}
+
+#tab-dashboard .text-amber-400,
+#tab-ledger .text-amber-400 {
+  color: #fbbf24 !important;
+}
+
+#tab-dashboard .text-purple-300,
+#tab-ledger .text-purple-300 {
+  color: #d8b4fe !important;
+}
+
+#tab-dashboard button:focus-visible,
+#tab-ledger button:focus-visible,
+#tab-dashboard select:focus-visible,
+#tab-ledger select:focus-visible,
+#tab-dashboard input:focus-visible,
+#tab-ledger input:focus-visible {
+  outline: 2px solid #67e8f9;
+  outline-offset: 2px;
+}
+
+#tab-ledger tbody tr:hover {
+  background-color: rgba(71, 85, 105, 0.28);
+}
+
+.quick-start-card {
+  box-shadow: 0 8px 24px rgba(8, 145, 178, 0.06);
+}
+
+.quick-start-collapsed #quickStartSteps {
+  display: none;
+}
+
+.quick-start-card button:focus-visible {
+  outline: 2px solid #67e8f9;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.setup-checklist-collapsed {
+  padding-top: 0.7rem !important;
+  padding-bottom: 0.7rem !important;
+}
+
+#setupChecklistCompactBtn:focus-visible,
+#collapseSetupChecklistBtn:focus-visible {
+  outline: 2px solid #67e8f9;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* Clearer product hierarchy for the primary upload → estimate → review flow. */
+body {
+  background:
+    radial-gradient(ellipse at 50% -18%, rgba(16, 185, 129, 0.13), transparent 46%),
+    #0b0f19;
+  letter-spacing: 0.005em;
+}
+
+header {
+  background: linear-gradient(180deg, rgba(17, 24, 39, 0.55), transparent);
+}
+
+.nav-tab-btn {
+  white-space: nowrap;
+  border: 1px solid transparent;
+  min-height: 42px;
+}
+
+.nav-tab-btn:hover {
+  border-color: rgba(148, 163, 184, 0.2);
+}
+
+.nav-tab-btn[aria-current="page"] {
+  background: #047857 !important;
+  color: #fff !important;
+  box-shadow: 0 5px 18px rgba(16, 185, 129, 0.16);
+}
+
+.glass-panel {
+  border-color: rgba(148, 163, 184, 0.15);
+  background: rgba(17, 24, 39, 0.92);
+}
+
+.glass-card {
+  background: linear-gradient(145deg, rgba(24, 34, 51, 0.96), rgba(15, 23, 42, 0.96));
+  border-color: rgba(148, 163, 184, 0.15);
+}
+
+#dashboardKpis > .glass-card {
+  min-height: 190px;
+}
+
+#kpiTargetReserve,
+#kpiSafeToSpend,
+#kpiTotalTax,
+#kpiNetTaxDue {
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+}
+
+.upload-panel {
+  background: linear-gradient(120deg, rgba(6, 78, 59, 0.27), rgba(17, 24, 39, 0.96) 62%);
+  box-shadow: inset 3px 0 #10b981, 0 12px 32px rgba(0, 0, 0, 0.13);
+}
+
+#importResult:not(.hidden) {
+  border-color: rgba(148, 163, 184, 0.25);
+  line-height: 1.65;
+}
+
+#importResult ul {
+  max-height: 240px;
+  overflow: auto;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+  padding-top: 0.65rem;
+}
+
+#tab-readiness > section {
+  max-width: 1050px;
+  margin-inline: auto;
+}
+
+#tab-calculator .glass-panel {
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.12);
+}
+
+#tab-calculator input,
+#tab-calculator select,
+#tab-ledger input,
+#tab-ledger select {
+  min-height: 40px;
+}
+
+#tab-ledger input[type="file"] {
+  min-height: 0;
+}
+
+#tab-dashboard .text-xs,
+#tab-readiness .text-xs,
+#tab-calculator .text-xs {
+  line-height: 1.55;
+}
+
+button,
+select,
+input {
+  touch-action: manipulation;
+}
+
+nav {
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 640px) {
+  #dashboardKpis > .glass-card { min-height: 0; }
+  .nav-tab-btn { padding-inline: 0.8rem; }
+  .upload-panel { padding: 1rem; }
+
+  /* Prevent iOS Safari auto-zoom when focusing form fields */
+  input:not([type="file"]):not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  button,
+  .nav-tab-btn {
+    min-height: 44px;
+  }
+}
+
+/* Keyboard focus is always visible, including on controls that remove the default outline. */
+:focus-visible {
+  outline: 2px solid #67e8f9;
+  outline-offset: 2px;
+}
+
+/* Respect the operating-system "reduce motion" setting. */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

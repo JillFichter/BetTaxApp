@@ -1,0 +1,1436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0f19">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="BetTax">
+  <title>BetTax - Betting &amp; Event Contract Tax Estimator</title>
+  <meta name="description" content="Organize sportsbook and prediction-market records and see illustrative tax estimates. Estimates only; not tax advice.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <!-- Styles: app theme first, then the generated utility layer (see tools/build-css.cjs).
+       No CDN is required, so the installed PWA renders identically offline. -->
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="tailwind-lite.css">
+</head>
+<body class="bg-[#0b0f19] text-gray-100 antialiased selection:bg-emerald-500 selection:text-white">
+  <a href="#mainContent" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded-lg focus:bg-white focus:text-gray-900 focus:font-semibold">Skip to main content</a>
+
+  <!-- Toast Notification -->
+  <div id="toastNotification" role="status" aria-live="polite" class="fixed bottom-20 md:bottom-6 right-4 md:right-6 left-4 md:left-auto z-50 px-5 py-3 rounded-xl bg-gray-900 border border-emerald-500/50 shadow-2xl text-emerald-400 font-medium text-sm flex items-center gap-3 transition-all duration-300 opacity-0 translate-y-4 pointer-events-none">
+    Notification
+  </div>
+
+  <!-- New-version banner -->
+  <div id="updateBanner" class="hidden fixed top-3 inset-x-3 sm:inset-x-auto sm:right-4 sm:max-w-sm z-50 rounded-xl bg-gray-900 border border-indigo-500/60 shadow-2xl p-3 text-xs text-gray-100" role="status">
+    <p class="font-semibold">A new version of BetTax is ready.</p>
+    <p class="text-gray-300 mt-0.5">Reload to use it. Your records are saved and will still be here.</p>
+    <div class="flex gap-2 mt-2">
+      <button id="updateReloadBtn" type="button" class="px-3 py-1.5 rounded-lg font-semibold bg-indigo-700 hover:bg-indigo-600 text-white cursor-pointer">Reload now</button>
+      <button id="updateLaterBtn" type="button" class="px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-100 border border-gray-600 cursor-pointer">Later</button>
+    </div>
+  </div>
+
+  <!-- Error panel (shown instead of a blank page when something fails) -->
+  <div id="appErrorPanel" class="hidden fixed inset-x-3 top-3 z-50 max-w-xl mx-auto rounded-xl bg-red-950 border border-red-700 shadow-2xl p-4 text-xs text-red-100" role="alert">
+    <p class="font-bold text-sm">Something went wrong on this page.</p>
+    <p class="mt-1">Your records are stored in this browser and this error did not change them. Reloading usually fixes it. If it keeps happening, copy the details and send them to whoever maintains this app. They contain no ledger amounts.</p>
+    <pre id="appErrorDetails" class="mt-2 max-h-32 overflow-auto rounded bg-black/40 p-2 text-[10px] whitespace-pre-wrap break-words"></pre>
+    <div class="flex flex-wrap gap-2 mt-3">
+      <button id="appErrorCopyBtn" type="button" class="px-3 py-1.5 rounded-lg font-semibold bg-red-800 hover:bg-red-700 text-white cursor-pointer">Copy details</button>
+      <button id="appErrorReloadBtn" type="button" class="px-3 py-1.5 rounded-lg bg-gray-900 hover:bg-gray-800 text-gray-100 border border-gray-600 cursor-pointer">Reload</button>
+      <button id="appErrorDismissBtn" type="button" class="px-3 py-1.5 rounded-lg bg-gray-900 hover:bg-gray-800 text-gray-100 border border-gray-600 cursor-pointer">Dismiss</button>
+    </div>
+  </div>
+
+  <!-- Vault Lock Screen (shown when browser vault is encrypted & locked) -->
+  <div id="vaultUnlockOverlay" class="hidden min-h-screen flex items-center justify-center p-4">
+    <div class="glass-panel rounded-2xl max-w-md w-full p-6 border border-emerald-500/30 shadow-2xl space-y-5">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-emerald-600 via-teal-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-emerald-500/20 text-xl">🔒</div>
+        <div>
+          <h1 class="text-xl font-extrabold text-white">BetTax Vault Locked</h1>
+          <p class="text-xs text-gray-300 mt-0.5">Your saved tax profile and ledger are encrypted with AES-256-GCM in this browser.</p>
+        </div>
+      </div>
+
+      <form id="vaultUnlockForm" class="space-y-3">
+        <div>
+          <label for="vaultUnlockPassphrase" class="block text-xs font-semibold text-gray-300 mb-1">Vault Passphrase</label>
+          <input id="vaultUnlockPassphrase" type="password" autocomplete="current-password" required placeholder="Enter your passphrase" class="w-full bg-gray-900 border border-gray-700 text-gray-100 rounded-xl p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+        </div>
+        <div id="vaultUnlockError" class="hidden rounded-xl bg-red-950/60 border border-red-800 px-3 py-2 text-xs text-red-200" role="alert"></div>
+        <button type="submit" class="w-full px-4 py-2.5 rounded-xl text-xs font-semibold bg-emerald-700 hover:bg-emerald-700 text-white transition cursor-pointer">Unlock Saved Data</button>
+      </form>
+
+      <details class="rounded-xl bg-gray-900/60 border border-gray-800 p-3 text-xs text-gray-300 space-y-2">
+        <summary class="cursor-pointer font-semibold text-cyan-200">Restore from an encrypted backup file (.bettax.json)</summary>
+        <div class="pt-2 space-y-2.5">
+          <input id="lockRestoreFile" aria-label="Encrypted backup file to restore" type="file" accept=".json,.bettax.json,application/json" class="block w-full text-xs text-gray-300 file:mr-2 file:rounded-lg file:border-0 file:bg-gray-800 file:px-2.5 file:py-1.5 file:text-xs file:font-semibold file:text-gray-100 hover:file:bg-gray-700">
+          <input id="lockRestorePassphrase" aria-label="Passphrase for the backup file" type="password" placeholder="Backup file passphrase" class="w-full bg-gray-950 border border-gray-700 text-gray-100 rounded-xl p-2 text-xs">
+          <div id="lockRestoreError" class="hidden rounded-lg bg-red-950/60 border border-red-800 px-2.5 py-1.5 text-[11px] text-red-200" role="alert"></div>
+          <button id="lockRestoreBtn" type="button" class="w-full px-3 py-2 rounded-xl text-xs font-semibold bg-indigo-700 hover:bg-indigo-600 text-white transition cursor-pointer">Restore &amp; Unlock</button>
+        </div>
+      </details>
+
+      <div class="pt-2 border-t border-gray-800 flex items-center justify-between gap-2 text-[11px] text-gray-400">
+        <span>Forgot passphrase? Passphrases are never stored or recoverable.</span>
+        <button id="lockResetVaultBtn" type="button" class="text-red-300 hover:text-red-200 underline underline-offset-2 whitespace-nowrap cursor-pointer">Erase &amp; Start Fresh</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Container -->
+  <div id="appMainShell" class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-4 pb-24 md:py-6 space-y-6">
+
+    <!-- Top Navigation Bar -->
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-6 border-b border-gray-800">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-600 via-teal-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+          <svg viewBox="160 120 232 272" class="w-6 h-6" aria-hidden="true" fill="none" stroke="#ffffff" stroke-width="48" stroke-linejoin="round"><path d="M196 132V380"/><path d="M196 156H290a44 44 0 0 1 0 88H196"/><path d="M196 244H300a56 56 0 0 1 0 112H196"/></svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-2xl font-extrabold tracking-tight text-white">BetTax</h1>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-950 text-indigo-300 border border-indigo-700/60">Betting + event contracts</span>
+          </div>
+          <p class="text-xs text-gray-400 mt-0.5">Sportsbook, Kalshi &amp; Polymarket tax estimates and reserves</p>
+        </div>
+      </div>
+
+      <!-- Quick Action Controls -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Scenario Preset Selector -->
+        <div class="relative w-full sm:w-auto">
+          <select id="scenarioSelector" class="w-full sm:w-auto bg-gray-900 border border-gray-700 hover:border-gray-600 text-xs font-medium text-gray-200 rounded-xl px-3 py-2 pr-8 appearance-none focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer">
+            <option value="">⚡ Load Demo Scenario...</option>
+            <option value="default">Standard Demo (Default Mix)</option>
+            <option value="casual">Scenario A: The Casual Winner (NV 0% Tax)</option>
+            <option value="trap">Scenario B: Standard Deduction Trap ($40k Wins, $38k Losses)</option>
+            <option value="ohio_trap">Scenario C: Ohio State Estimate (illustrative rules)</option>
+            <option value="kalshi_pro">Scenario D: Kalshi Event Trader (Macro & Fed)</option>
+            <option value="polymarket_trader">Scenario E: Polymarket & Web3 Prediction Trader (NY)</option>
+            <option value="case_study_5">Scenario F: Same $30k Wins / $28k Losses</option>
+          </select>
+          <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-400 text-xs">▼</div>
+        </div>
+        <span id="activeScenarioBadge" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-indigo-950 text-indigo-200 border border-indigo-800" title="Shows whether a demo preset or custom activity is currently loaded">Demo in use · Standard Demo</span>
+
+        <button id="simulateSyncBtn" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-gray-900 hover:bg-gray-800 text-emerald-400 border border-emerald-500/30 transition shadow-sm" title="Simulate incoming bet, Kalshi, or Polymarket contract sync">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 pulse-indicator"></span>
+          <span>Sync Platforms</span>
+        </button>
+
+        <button id="openAddBetModalBtn" class="px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-700 hover:bg-emerald-700 text-white transition shadow-sm flex items-center gap-1">
+          <span>+ Log Wager</span>
+        </button>
+        <button type="button" data-go-tab="ledger" class="px-3 py-2 rounded-xl text-xs font-semibold bg-gray-900 hover:bg-gray-800 text-gray-100 border border-gray-700 transition">↑ Upload activity</button>
+
+        <button id="vaultStatusBtn" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-gray-900 hover:bg-gray-800 text-gray-200 border border-gray-700 transition flex items-center gap-1.5 cursor-pointer" title="Configure local encryption passphrase and encrypted backups">
+          <span>🛡️</span>
+          <span id="vaultStatusBtnText">Security &amp; Backup</span>
+        </button>
+        <button id="installAppBtn" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-gray-900 hover:bg-gray-800 text-cyan-200 border border-cyan-800 transition flex items-center gap-1.5 cursor-pointer" title="Install BetTax on your phone or computer" aria-haspopup="dialog">
+          <span aria-hidden="true">📱</span>
+          <span>Get the app</span>
+        </button>
+
+        <button id="lockVaultBtn" type="button" class="hidden px-3 py-2 rounded-xl text-xs font-semibold bg-amber-950/70 hover:bg-amber-900/70 text-amber-200 border border-amber-700/60 transition cursor-pointer" title="Lock encrypted vault and clear sensitive data from view">
+          🔒 Lock
+        </button>
+
+        <button id="resetDataBtn" class="p-2 rounded-xl text-xs text-gray-400 hover:text-gray-200 hover:bg-gray-800 border border-gray-800 transition" title="Reset to Default Demo State">
+          🔄
+        </button>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav aria-label="Sections" class="flex overflow-x-auto gap-2 border-b border-gray-800 pb-2 text-sm font-medium">
+      <button data-tab="dashboard" aria-current="page" class="nav-tab-btn px-4 py-2 rounded-xl bg-emerald-700 text-white shadow-md transition flex items-center gap-2">
+        <span>📊</span>
+        <span>Dashboard</span>
+      </button>
+      <button data-tab="ledger" title="View and organize sportsbook and prediction market activity" class="nav-tab-btn px-4 py-2 rounded-xl text-gray-300 hover:bg-gray-800 transition flex items-center gap-2">
+        <span>📋</span>
+        <span>Activity & uploads</span>
+      </button>
+      <button data-tab="readiness" title="Check year-end records and reconciliation status" class="nav-tab-btn px-4 py-2 rounded-xl text-gray-300 hover:bg-gray-800 transition flex items-center gap-2">
+        <span>✅</span>
+        <span>Year-end</span>
+      </button>
+      <button data-tab="calculator" title="Set the personal and tax details used for your estimates" class="nav-tab-btn px-4 py-2 rounded-xl text-gray-300 hover:bg-gray-800 transition flex items-center gap-2">
+        <span>⚙️</span>
+        <span>Tax Profile</span>
+      </button>
+      <button data-tab="integrations" title="Review supported platforms and connection options" class="nav-tab-btn px-4 py-2 rounded-xl text-gray-300 hover:bg-gray-800 transition flex items-center gap-2">
+        <span>🔌</span>
+        <span>Platforms</span>
+      </button>
+      <button data-tab="presentation" title="Learn about the tax concepts and assumptions used in the app" class="nav-tab-btn px-4 py-2 rounded-xl text-gray-300 hover:bg-gray-800 transition flex items-center gap-2">
+        <span>🎓</span>
+        <span>Tax Guide</span>
+      </button>
+    </nav>
+
+    <main id="mainContent" class="space-y-6" tabindex="-1">
+
+    <section id="setupChecklistCard" class="glass-panel rounded-2xl p-5 border border-cyan-500/20 space-y-3" aria-labelledby="setupChecklistTitle">
+      <div id="setupChecklistExpanded">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div><h2 id="setupChecklistTitle" class="text-base font-bold text-white">Your setup checklist</h2><p class="text-xs text-gray-300 mt-1">A short path from activity to a useful estimate.</p></div>
+          <div class="flex items-center gap-2"><span id="setupChecklistProgress" class="text-xs font-semibold rounded-full px-3 py-1 bg-gray-900 text-cyan-200 border border-cyan-900">Loading…</span><button id="collapseSetupChecklistBtn" type="button" class="hidden text-xs text-cyan-200 hover:text-white underline underline-offset-2">Collapse</button></div>
+        </div>
+        <div id="setupChecklistItems" class="grid grid-cols-1 md:grid-cols-3 gap-3"></div>
+      </div>
+      <button id="setupChecklistCompactBtn" type="button" class="hidden text-xs font-semibold text-cyan-200 hover:text-white" aria-expanded="false">Setup: 3 of 3 complete · View checklist →</button>
+    </section>
+
+    <section id="dashboardOverviewPanel" class="glass-panel rounded-2xl p-4 border border-emerald-500/20 space-y-3">
+      <div><p class="text-[11px] uppercase tracking-wider text-emerald-300 font-bold">Dashboard</p><h2 class="text-lg font-bold text-white mt-0.5">Your tax overview</h2><p class="text-xs text-gray-300 mt-1">Choose which activity to view. The summary cards and charts below update to match.</p></div>
+      <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
+        <span class="text-gray-300 px-1">Activity:</span>
+        <div class="inline-flex rounded-xl bg-gray-900 p-1 border border-gray-800">
+          <button id="regimeBtnUnified" title="Show sportsbook and prediction market activity together" onclick="window.betTaxApp.setRegimeView('unified')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-700 text-white transition flex items-center gap-1.5 cursor-pointer"><span>🌟</span><span>Combined</span></button>
+          <button id="regimeBtnWagering" title="Show sportsbook wagers only" onclick="window.betTaxApp.setRegimeView('wagering')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-gray-400 hover:text-gray-200 transition flex items-center gap-1.5 cursor-pointer"><span>🏈</span><span>Sportsbooks</span></button>
+          <button id="regimeBtnPrediction" title="Show prediction market contracts only" onclick="window.betTaxApp.setRegimeView('prediction')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-gray-400 hover:text-gray-200 transition flex items-center gap-1.5 cursor-pointer"><span>🔮</span><span>Prediction Markets</span></button>
+        </div>
+        <div id="regimeScopeBadge" class="text-xs text-emerald-300 flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-950/60 border border-emerald-800/60"><span>Viewing: <strong>Combined Portfolio</strong></span></div>
+      </div>
+      <p class="text-[11px] text-gray-400">Tax set-aside is a suggested reserve. Estimated profit after tax and the balance after withholding are planning estimates; check the ledger and profile behind them.</p>
+    </section>
+
+    <section id="quickStartCard" class="hidden quick-start-card rounded-2xl border border-cyan-500/20 bg-cyan-950/20 p-4" aria-label="Page guide">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-cyan-300" aria-hidden="true">✦</span>
+            <h2 id="currentTabTipTitle" class="text-sm font-bold text-gray-100">How to read the dashboard</h2>
+            <span class="text-[10px] rounded-full px-2 py-0.5 bg-cyan-950 text-cyan-200 border border-cyan-800">GUIDE</span>
+          </div>
+          <div id="quickStartSteps"><p id="currentTabTip" class="text-xs text-gray-300 mt-1">Choose a bucket above first. Summary cards show estimates for that activity, using the ledger and tax profile.</p></div>
+        </div>
+        <button id="toggleQuickStartBtn" type="button" class="text-xs text-cyan-200 hover:text-white underline underline-offset-2" aria-expanded="true">Hide tips</button>
+      </div>
+    </section>
+
+    <!-- Top KPI Status Indicators -->
+    <section id="dashboardKpis" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      
+      <!-- Card 1: Tax Reserve Vault -->
+      <div class="glass-card rounded-2xl p-5 relative overflow-hidden border border-emerald-500/20 glow-green">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Estimated tax reserve target</span>
+          <span id="kpiReserveBadge" class="text-xs font-semibold px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800">
+            Checking...
+          </span>
+        </div>
+        <div class="mt-3 flex items-baseline gap-2">
+          <span id="kpiTargetReserve" class="text-3xl font-extrabold text-white font-mono">$0</span>
+          <span class="text-xs text-gray-400">Suggested amount to save</span>
+        </div>
+        <div class="mt-2 flex items-center justify-between text-xs text-gray-400">
+          <span>In Vault: <strong id="kpiCurrentVault" class="text-gray-200 font-mono">$0</strong></span>
+          <div class="flex gap-1.5">
+            <button id="quickDepositVaultBtn" class="text-[11px] px-2 py-0.5 bg-gray-800 hover:bg-gray-700 text-emerald-300 rounded border border-gray-700 transition" title="Add cash to tax vault">+ Set Aside</button>
+            <button id="autoMatchTargetBtn" class="text-[11px] px-2 py-0.5 bg-emerald-950 hover:bg-emerald-900 text-emerald-300 rounded border border-emerald-800 transition" title="Set vault exactly to target">Auto-Fund</button>
+          </div>
+        </div>
+        <!-- Progress Bar -->
+        <div class="mt-3 w-full bg-gray-800 rounded-full h-1.5 overflow-hidden">
+          <div id="kpiReserveBar" class="h-1.5 rounded-full bg-emerald-500 transition-all duration-500" style="width: 50%"></div>
+        </div>
+      </div>
+
+      <!-- Card 2: Estimated profit after tax -->
+      <div class="glass-card rounded-2xl p-5 relative overflow-hidden border border-indigo-500/20 glow-purple">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-indigo-400">Estimated Profit After Tax</span>
+          <span class="text-xs text-gray-400">Planning estimate</span>
+        </div>
+        <div class="mt-3 flex items-baseline gap-2">
+          <span id="kpiSafeToSpend" class="text-3xl font-extrabold text-white font-mono">$0</span>
+        </div>
+        <p id="kpiNetProfitSubtext" class="text-xs text-gray-400 mt-2 leading-relaxed whitespace-normal break-words">
+          Gross P&L: $0 | Tax: $0
+        </p>
+        <p id="kpiVaultFundingNote" class="text-xs text-indigo-200/90 mt-2 leading-relaxed whitespace-normal break-words">Vault funding status will appear here.</p>
+        <div class="mt-3 text-[11px] text-indigo-300 flex items-center gap-1">
+          <span>✨ Estimate assumes the tax reserve remains set aside.</span>
+        </div>
+      </div>
+
+      <!-- Card 3: Total Estimated Tax Liability -->
+      <div class="glass-card rounded-2xl p-5 relative overflow-hidden border border-amber-500/20 glow-amber">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-amber-400">Estimated Tax on Activity</span>
+          <span class="text-xs text-gray-400">Federal + state estimate</span>
+        </div>
+        <div class="mt-3 flex items-baseline gap-2">
+          <span id="kpiTotalTax" class="text-3xl font-extrabold text-white font-mono">$0</span>
+        </div>
+        <p id="kpiFedStateSplit" class="text-xs text-gray-400 mt-2 leading-relaxed whitespace-normal break-words">
+          Fed: $0 | State: $0
+        </p>
+        <div class="mt-3 text-[11px] text-amber-300/80 flex items-center gap-1">
+          <span>⚖️ Incremental tax created by wagers</span>
+        </div>
+      </div>
+
+      <!-- Card 4: Estimated balance after withholding -->
+      <div class="glass-card rounded-2xl p-5 relative overflow-hidden border border-cyan-500/20 glow-cyan">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Estimated Balance After Withholding</span>
+          <span class="text-xs text-gray-400">Due or refund</span>
+        </div>
+        <div class="mt-3 flex items-baseline gap-2">
+          <span id="kpiNetTaxDue" class="text-2xl font-extrabold text-gray-200 font-mono">$0</span>
+        </div>
+        <p id="kpiWithholdingSubtext" class="text-xs text-gray-400 mt-2 leading-relaxed whitespace-normal break-words">
+          Pre-paid via W-2G: $0
+        </p>
+        <div class="mt-3 text-[11px] text-cyan-300/80 flex items-center gap-1">
+          <span>📄 Withholding is counted as tax already paid</span>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- State & Deduction Traps Alert Banners -->
+    <div id="dashboardTaxAlerts" class="space-y-3">
+      <div id="taxYearNotice" class="hidden" aria-live="polite"></div>
+      <div id="stateTaxAlertContainer"></div>
+      <div id="standardDeductionTrapBanner" class="hidden"></div>
+      <div id="lossCapNotice" class="hidden" aria-live="polite"></div>
+    </div>
+
+    <!-- ======================================================== -->
+    <!-- TAB 1: DASHBOARD & TAX ANALYTICS                         -->
+    <!-- ======================================================== -->
+    <div id="tab-dashboard" class="tab-content-pane space-y-6">
+
+      <!-- Year-by-year overview (shown when the ledger spans more than one tax year) -->
+      <section id="yearOverviewCard" class="hidden glass-panel rounded-2xl p-5 border border-indigo-500/25 space-y-3" aria-labelledby="yearOverviewTitle">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h3 id="yearOverviewTitle" class="font-bold text-sm text-gray-100">Year-by-year overview</h3>
+            <p class="text-xs text-gray-300 mt-0.5">Combined estimate for each tax year in your ledger. Select a row to view that year. Unused capital losses carry forward automatically.</p>
+          </div>
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-950 text-indigo-200 border border-indigo-800">Estimates, not filing amounts</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs">
+            <caption class="sr-only">Estimated activity tax by year</caption>
+            <thead><tr class="text-left text-gray-400 border-b border-gray-800">
+              <th scope="col" class="py-2 pr-3 font-semibold">Year</th>
+              <th scope="col" class="py-2 pr-3 font-semibold text-right">Sportsbook net</th>
+              <th scope="col" class="py-2 pr-3 font-semibold text-right">Contract net</th>
+              <th scope="col" class="py-2 pr-3 font-semibold text-right">W-2G withheld</th>
+              <th scope="col" class="py-2 pr-3 font-semibold">Estimated tax</th>
+              <th scope="col" class="py-2 pr-3 font-semibold text-right">Balance after withholding</th>
+              <th scope="col" class="py-2 font-semibold text-right">Capital loss carried out</th>
+            </tr></thead>
+            <tbody id="yearOverviewBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Segregated Regime Comparison Matrix -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Wagering Card -->
+        <div id="wageringBucketCard" class="glass-card rounded-2xl p-5 border border-amber-500/20 space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-lg bg-amber-950/60 border border-amber-700/60 flex items-center justify-center text-sm">🏈</div>
+              <div>
+                <h3 class="font-bold text-sm text-gray-100">Traditional Wagering Bucket</h3>
+                <p class="text-[11px] text-gray-400">DraftKings, FanDuel, BetMGM</p>
+              </div>
+            </div>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-800">
+              IRC § 165(d) Wagering
+            </span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 p-3 rounded-xl bg-gray-950/80 border border-gray-800 text-center font-mono">
+            <div>
+              <div class="text-[10px] text-gray-400">Gross Wins</div>
+              <div id="matrixWageringWins" class="font-bold text-emerald-400 text-xs mt-0.5">$0</div>
+            </div>
+            <div>
+              <div class="text-[10px] text-gray-400">Gross Losses</div>
+              <div id="matrixWageringLosses" class="font-bold text-red-400 text-xs mt-0.5">$0</div>
+            </div>
+            <div>
+              <div class="text-[10px] text-gray-400">Net Profit</div>
+              <div id="matrixWageringNet" class="font-bold text-gray-200 text-xs mt-0.5">$0</div>
+            </div>
+          </div>
+
+          <div class="space-y-1.5 text-xs text-gray-300">
+            <div class="flex justify-between">
+              <span class="text-gray-400">Reporting Form:</span>
+              <span class="font-mono text-gray-200">Form 1040 Sched 1 (Line 8b) + Sched A</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-gray-400">Loss Netting Rule:</span>
+              <span class="text-amber-400 font-semibold">❌ Disallowed (Must Itemize)</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-gray-400">Wagering Tax Obligation:</span>
+              <span id="matrixWageringTax" class="font-mono font-bold text-amber-400">$0</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-gray-400">Safe-to-Spend Balance:</span>
+              <span id="matrixWageringSafe" class="font-mono font-bold text-emerald-400">$0</span>
+            </div>
+          </div>
+          <a class="inline-block text-xs text-indigo-300 hover:text-indigo-200 underline underline-offset-2 mt-2" href="https://www.irs.gov/taxtopics/tc419" target="_blank" rel="noopener noreferrer">IRS: Gambling income and losses ↗</a>
+        </div>
+
+        <!-- Prediction Markets Card -->
+        <div id="predictionBucketCard" class="glass-card rounded-2xl p-5 border border-purple-500/20 space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-lg bg-purple-950/60 border border-purple-700/60 flex items-center justify-center text-sm">🔮</div>
+              <div>
+                <h3 class="font-bold text-sm text-gray-100">Prediction Markets Bucket</h3>
+                <p class="text-[11px] text-gray-400">Kalshi, ForecastEx, Robinhood, PredictIt & Polymarket</p>
+              </div>
+            </div>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-950 text-purple-300 border border-purple-800">
+              Capital Estimate · Review Classification
+            </span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 p-3 rounded-xl bg-gray-950/80 border border-gray-800 text-center font-mono">
+            <div>
+              <div class="text-[10px] text-gray-400">Net Gains</div>
+              <div id="matrixPredictionWins" class="font-bold text-emerald-400 text-xs mt-0.5">$0</div>
+            </div>
+            <div>
+              <div class="text-[10px] text-gray-400">Net Losses</div>
+              <div id="matrixPredictionLosses" class="font-bold text-red-400 text-xs mt-0.5">$0</div>
+            </div>
+            <div>
+              <div class="text-[10px] text-gray-400">Net P&L</div>
+              <div id="matrixPredictionNet" class="font-bold text-gray-200 text-xs mt-0.5">$0</div>
+            </div>
+          </div>
+
+          <div class="space-y-1.5 text-xs text-gray-300">
+            <div class="flex justify-between">
+              <span class="text-gray-400">Reporting Form:</span>
+              <span class="text-gray-200">Check platform forms and confirm tax treatment</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-gray-400">Loss Netting Rule:</span>
+              <span class="text-emerald-400 font-semibold">✅ Net within contract bucket</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-gray-400">Prediction Tax Obligation:</span>
+              <span id="matrixPredictionTax" class="font-mono font-bold text-purple-300">$0</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-gray-400">Safe-to-Spend Balance:</span>
+              <span id="matrixPredictionSafe" class="font-mono font-bold text-emerald-400">$0</span>
+            </div>
+          </div>
+          <p id="matrixPredictionCapitalNote" class="text-[11px] text-purple-200/90 mt-1">Short-term / long-term rates, $3k loss limit &amp; optional § 1256 modeled.</p>
+          <div class="space-y-1 text-xs leading-relaxed mt-3">
+            <a class="block text-purple-300 hover:text-purple-200 underline underline-offset-2" href="https://www.irs.gov/forms-pubs/about-form-8949" target="_blank" rel="noopener noreferrer">IRS: Form 8949 overview ↗</a>
+            <a class="block text-purple-300 hover:text-purple-200 underline underline-offset-2" href="https://www.irs.gov/publications/p550" target="_blank" rel="noopener noreferrer">IRS Publication 550: Investment income ↗</a>
+            <p class="text-gray-400">General references only; contract tax treatment depends on the facts.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Netting Advantage Banner -->
+      <div id="predictionNettingAdvantageBanner" class="p-3.5 rounded-xl border border-teal-500/30 bg-teal-950/20 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">🛡️</span>
+          <span class="text-gray-300">
+            <strong>Prediction Contract Estimate:</strong> Settled gains and losses are netted within this bucket before applying the separate estimate.
+          </span>
+        </div>
+        <span class="text-[11px] font-semibold text-teal-300 whitespace-nowrap">Capital proxy · review classification</span>
+      </div>
+
+      <!-- Visual Charts Row -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        <!-- Safe-to-Spend Breakdown (Canvas Donut) -->
+        <div class="glass-panel rounded-2xl p-5 border border-gray-800 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-sm text-gray-200">Safe-to-Spend Allocation</h3>
+              <span class="text-[11px] text-gray-400">Winnings Split</span>
+            </div>
+            <p class="text-xs text-gray-400 mt-1">Green = Safe to spend; Amber = Tax reserve needed.</p>
+          </div>
+          <div class="flex items-center justify-center my-4">
+            <canvas id="taxDonutChart" width="180" height="180" class="max-w-[180px] max-h-[180px]"></canvas>
+          </div>
+          <div class="flex items-center justify-center gap-4 text-xs">
+            <div class="flex items-center gap-1.5">
+              <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+              <span class="text-gray-300">Safe to Spend</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="w-3 h-3 rounded-full bg-amber-500"></span>
+              <span class="text-gray-300">Tax Liability</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tax Component Stack (Canvas Bar) -->
+        <div class="glass-panel rounded-2xl p-5 border border-gray-800 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-sm text-gray-200">Tax Components & Withholding</h3>
+              <span class="text-[11px] text-gray-400">Liability Breakdown</span>
+            </div>
+            <p class="text-xs text-gray-400 mt-1">Compare estimated tax, withholding already paid, and remaining balance.</p>
+          </div>
+          <div class="flex items-center justify-center my-4">
+            <canvas id="taxBarChart" width="360" height="190" role="img" aria-label="Bar chart comparing federal tax, state tax, withholding already paid, and amount due or refund" class="w-full max-w-[360px] max-h-[190px]"></canvas>
+          </div>
+          <div class="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px] text-gray-400">
+            <span><span class="text-indigo-400">■</span> Federal tax</span>
+            <span><span class="text-amber-400">■</span> State tax</span>
+            <span><span class="text-cyan-400">■</span> Withholding paid</span>
+            <span><span class="text-red-400">■</span> Due / refund</span>
+          </div>
+        </div>
+
+        <!-- Reserve Strategy Card -->
+        <div class="glass-panel rounded-2xl p-5 border border-gray-800 flex flex-col justify-between">
+          <div>
+            <h3 class="font-bold text-sm text-gray-200">Set-Aside Rule</h3>
+            <p class="text-xs text-gray-400 mt-1 leading-relaxed">
+              When you hit a big parlay on DraftKings or close an event contract on Kalshi, your bankroll balance can be deceptive.
+            </p>
+          </div>
+          <div class="p-3 rounded-xl bg-gray-900 border border-gray-800 space-y-2 my-2">
+            <div class="flex justify-between text-xs">
+              <span class="text-gray-400">Recommended Per-Win Set-Aside:</span>
+              <span class="text-emerald-400 font-bold">Use the year/profile estimate above</span>
+            </div>
+            <div class="flex justify-between text-xs">
+              <span class="text-gray-400">Vault Segregation:</span>
+              <span class="text-indigo-400 font-bold">High-Yield Savings</span>
+            </div>
+            <div class="flex justify-between text-xs">
+              <span class="text-gray-400">W-2G Automatic Credit:</span>
+              <span class="text-cyan-400 font-bold">Enter actual form withholding</span>
+            </div>
+          </div>
+          <div class="text-[11px] text-gray-400">
+            💡 <em>Planning note:</em> The reserve target is only an estimate. Set aside actual funds separately and reconcile them to tax forms and records.
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Detailed Tax Mathematical Calculation Table -->
+      <div class="glass-panel rounded-2xl border border-gray-800 overflow-hidden">
+        <div class="p-5 border-b border-gray-800 flex items-center justify-between">
+          <div>
+            <h3 class="font-bold text-base text-gray-200">Tax Estimate Calculation</h3>
+            <p class="text-xs text-gray-400 mt-0.5">Shows how the selected tax-year assumptions produce this estimate.</p>
+            <p id="taxCalculationNote" class="text-[11px] text-gray-500 mt-1">Wagering estimate reports gross wins and limits deductible losses to winnings; Schedule A itemization rules apply.</p>
+          </div>
+          <span class="text-xs px-2.5 py-1 rounded-lg bg-amber-950/60 text-amber-200 border border-amber-900">Estimate · review with preparer</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left">
+            <thead>
+              <tr class="bg-gray-900/80 text-gray-400 text-[11px] uppercase tracking-wider border-b border-gray-800 font-semibold">
+                <th class="p-3">Calculation Step / Line Item</th>
+                <th class="p-3 text-right">Base (No Betting)</th>
+                <th class="p-3 text-right">With Betting Activity</th>
+                <th class="p-3 text-right">Incremental Impact</th>
+                <th class="p-3">Tax Code Commentary</th>
+              </tr>
+            </thead>
+            <tbody id="taxBreakdownTableBody">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+        <details class="border-t border-gray-800 px-5 py-3">
+          <summary class="cursor-pointer text-xs font-semibold text-cyan-200">Calculation audit trail and sources</summary>
+          <div id="taxAuditTrail" class="mt-2 space-y-1"></div>
+        </details>
+      </div>
+
+      <!-- Quarterly Estimated Tax Planner (Form 1040-ES) -->
+      <section class="glass-panel rounded-2xl p-5 border border-cyan-500/20 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-bold text-sm text-gray-100">Quarterly Estimated Tax Schedule (Form 1040-ES)</h3>
+            <p class="text-xs text-gray-400 mt-0.5">Evenly divides your estimated unwithheld activity tax across the four IRS quarterly due dates against your current reserve vault.</p>
+          </div>
+          <a href="https://www.irs.gov/forms-pubs/about-form-1040-es" target="_blank" rel="noopener noreferrer" class="text-xs text-cyan-300 hover:text-cyan-200 underline underline-offset-2">IRS Form 1040-ES ↗</a>
+        </div>
+        <div id="quarterlyScheduleGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+      </section>
+
+      <!-- Session Method vs Ticket Method Comparison -->
+      <section id="sessionComparisonCard" class="hidden glass-panel rounded-2xl p-5 border border-amber-500/20 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-bold text-sm text-gray-100">Ticket Method vs. Illustrative Daily Session Netting</h3>
+            <p class="text-xs text-gray-400 mt-0.5">Compares per-wager reporting with grouping settled sportsbook activity by platform and day. Eligibility for session netting depends on wager type and IRS rules.</p>
+          </div>
+          <span class="text-[11px] px-2.5 py-0.5 rounded bg-amber-950/60 text-amber-200 border border-amber-800">Educational comparison</span>
+        </div>
+        <div id="sessionComparisonContent"></div>
+      </section>
+
+    </div>
+
+    <!-- ======================================================== -->
+    <!-- TAB 2: BETTING & TRADING LEDGER                          -->
+    <!-- ======================================================== -->
+    <div id="tab-ledger" class="tab-content-pane hidden space-y-4">
+
+      <section class="glass-panel upload-panel rounded-2xl p-5 border border-emerald-500/30 space-y-3">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div><p class="text-[11px] uppercase tracking-wider text-emerald-300 font-bold">Step 1 · Add your records</p><h3 class="text-base font-bold text-gray-100 mt-1">Import betting activity</h3><p class="text-xs text-gray-300 mt-1">Upload a CSV or Excel statement. We’ll check each row, skip duplicates, and show anything that needs attention.</p></div>
+          <a href="#" id="downloadImportTemplate" class="text-xs text-emerald-300 hover:text-emerald-200 underline">Download CSV template</a>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+          <input id="ledgerImportFile" aria-label="Statement file to import (CSV or Excel)" type="file" accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" class="block max-w-full text-xs text-gray-300 file:mr-3 file:rounded-lg file:border-0 file:bg-gray-800 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-gray-100 hover:file:bg-gray-700">
+          <button id="importLedgerBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-700 hover:bg-emerald-700 text-white">Check & import</button>
+          <span class="text-[11px] text-gray-400">CSV, XLSX, or XLS · Auto-detects Kalshi, Polymarket, ForecastEx, Robinhood, PredictIt, DraftKings, FanDuel &amp; BetMGM exports.</span>
+        </div>
+        <div id="importColumnMapper" class="hidden rounded-xl bg-gray-950/80 border border-cyan-800/50 p-3 space-y-2 text-xs"></div>
+        <div id="importResult" class="hidden rounded-xl bg-gray-950/70 border border-gray-800 p-3 text-xs" aria-live="polite"></div>
+      </section>
+      
+      <!-- Filters and Actions Toolbar -->
+      <div class="glass-panel rounded-2xl p-4 border border-gray-800 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3">
+          <!-- Quick Regime Switcher -->
+          <div class="inline-flex rounded-xl bg-gray-900 p-1 border border-gray-800 text-xs">
+            <button onclick="window.betTaxApp.setLedgerRegime('all')" id="ledgerRegimeBtnAll" class="px-2.5 py-1 rounded-lg font-semibold bg-emerald-700 text-white transition cursor-pointer">All Activity</button>
+            <button onclick="window.betTaxApp.setLedgerRegime('wagering')" id="ledgerRegimeBtnWagering" class="px-2.5 py-1 rounded-lg font-semibold text-gray-400 hover:text-gray-200 transition cursor-pointer">🏈 Sportsbooks</button>
+            <button onclick="window.betTaxApp.setLedgerRegime('prediction')" id="ledgerRegimeBtnPrediction" class="px-2.5 py-1 rounded-lg font-semibold text-gray-400 hover:text-gray-200 transition cursor-pointer">🔮 Prediction Mkts</button>
+          </div>
+
+          <!-- Platform Filter -->
+          <div class="flex items-center gap-1.5 text-xs text-gray-400">
+            <span>Platform:</span>
+            <select id="ledgerPlatformFilter" class="bg-gray-900 border border-gray-700 text-gray-200 rounded-lg px-2.5 py-1 text-xs focus:ring-1 focus:ring-emerald-500">
+              <option value="all">All Platforms</option>
+              <option value="kalshi">Kalshi (CFTC Contracts)</option>
+              <option value="forecastex">ForecastEx (IBKR / CFTC)</option>
+              <option value="robinhood">Robinhood (Event Contracts)</option>
+              <option value="predictit">PredictIt (Political Market)</option>
+              <option value="polymarket">Polymarket (Web3 USDC)</option>
+              <option value="draftkings">DraftKings</option>
+              <option value="fanduel">FanDuel</option>
+              <option value="betmgm">BetMGM</option>
+            </select>
+          </div>
+
+          <!-- Outcome Filter -->
+          <div class="flex items-center gap-1.5 text-xs text-gray-400">
+            <span>Outcome:</span>
+            <select id="ledgerOutcomeFilter" class="bg-gray-900 border border-gray-700 text-gray-200 rounded-lg px-2.5 py-1 text-xs focus:ring-1 focus:ring-emerald-500">
+              <option value="all">All Outcomes</option>
+              <option value="won">Won Only</option>
+              <option value="lost">Lost Only</option>
+            </select>
+          </div>
+
+          <!-- Search Filter -->
+          <input type="text" id="ledgerSearchInput" aria-label="Search ledger by market, category, platform or notes" placeholder="Search market, event, team..." class="bg-gray-900 border border-gray-700 text-gray-200 rounded-lg px-3 py-1 text-xs w-full sm:w-44 focus:ring-1 focus:ring-emerald-500 focus:outline-none">
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          <label class="text-xs text-gray-300">Tax year
+            <select id="taxYearFilter" class="ml-1 bg-gray-950 border border-gray-700 text-gray-100 rounded-lg px-2 py-1.5 text-xs"></select>
+          </label>
+          <button id="exportCsvBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-800 hover:bg-gray-700 text-gray-100 border border-gray-600 transition" title="Export transaction details for the selected tax year">Tax CSV</button>
+          <button id="exportReportBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-700 hover:bg-indigo-600 text-white border border-indigo-400/70 transition" title="Download the preparer-friendly annual summary">Year-end Summary</button>
+          <button id="ledgerReviewBtn" type="button" title="Filter the selected tax year to records that still need a detail or tax-treatment check." class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-800 hover:bg-amber-700 text-amber-100 border border-amber-600">Needs review</button>
+          <button id="openAddBetModalBtn2" onclick="document.getElementById('openAddBetModalBtn').click()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-700 hover:bg-emerald-700 text-white transition flex items-center gap-1 cursor-pointer">
+            <span>+ Add Wager</span>
+          </button>
+        </div>
+      </div>
+
+      <details class="glass-panel rounded-xl border border-amber-500/25 bg-amber-950/10 px-4 py-3 text-xs text-gray-300">
+        <summary class="cursor-pointer font-semibold text-amber-200">What does “Needs review” mean?</summary>
+        <div class="mt-2 space-y-1.5 leading-relaxed">
+          <p>The button’s count is for the selected tax year. Click it to filter the ledger to entries that need one or more details checked:</p>
+          <ul class="list-disc pl-5 text-gray-300">
+            <li>Choose a tax treatment for the record.</li>
+            <li>Add a settlement date for a completed wager or contract.</li>
+            <li>For prediction contracts, add the acquisition date.</li>
+            <li>Add a statement, platform trade, or wallet transaction reference.</li>
+          </ul>
+          <p>While treatment is unselected, estimates use the platform default. Review the row’s amber note to see what is missing; edit its fields in the ledger. A flag means the record needs attention, not that it is necessarily wrong.</p>
+        </div>
+      </details>
+
+      <section class="glass-panel rounded-2xl p-4 border border-cyan-500/20 space-y-2">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <div><h3 class="text-sm font-bold text-gray-100">Statement Reconciliation</h3><p class="text-xs text-gray-300">The selected tax year scopes this ledger, comparison, and both exports. Differences compare your entries with settled ledger activity.</p></div>
+          <span class="text-[11px] text-gray-300">References only; retain original platform statements.</span>
+        </div>
+        <div id="reconciliationPanel" class="grid grid-cols-1 lg:grid-cols-2 gap-x-6"></div>
+      </section>
+
+      <!-- Mobile Ledger Cards -->
+      <div id="bettingLedgerMobileCards" class="md:hidden space-y-3"></div>
+
+      <!-- Bulk actions for selected ledger rows -->
+      <div id="bulkActionBar" class="hidden sticky top-2 z-30 glass-panel rounded-2xl border border-emerald-500/30 p-3 flex flex-wrap items-end gap-3 text-xs" role="region" aria-label="Actions for selected records">
+        <p class="font-semibold text-emerald-200 self-center"><span id="bulkSelectedCount">0</span> selected</p>
+        <div>
+          <label for="bulkTreatment" class="block text-[10px] text-gray-400 mb-1">Tax treatment</label>
+          <select id="bulkTreatment" class="bg-gray-950 border border-gray-700 rounded-lg px-2 py-1.5 text-xs text-gray-100">
+            <option value="">Leave as is</option>
+            <option value="wagering">Wagering · § 165(d)</option>
+            <option value="capital">Capital estimate · 8949</option>
+            <option value="review">Needs review · platform default</option>
+          </select>
+        </div>
+        <div class="flex-1 min-w-[160px]">
+          <label for="bulkSourceRef" class="block text-[10px] text-gray-400 mb-1">Source reference</label>
+          <input id="bulkSourceRef" type="text" placeholder="e.g. DraftKings 2026 statement" class="w-full bg-gray-950 border border-gray-700 rounded-lg px-2 py-1.5 text-xs text-gray-100">
+        </div>
+        <button id="bulkApplyBtn" type="button" class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-700 hover:bg-emerald-700 text-white cursor-pointer">Apply to selected</button>
+        <button id="bulkDeleteBtn" type="button" class="px-3 py-1.5 rounded-lg font-semibold bg-gray-900 hover:bg-red-950 text-red-300 border border-red-800 cursor-pointer">Delete selected</button>
+        <button id="bulkUndoBtn" type="button" class="hidden px-3 py-1.5 rounded-lg font-semibold bg-indigo-700 hover:bg-indigo-600 text-white cursor-pointer">Undo last change</button>
+        <button id="bulkClearBtn" type="button" class="px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-100 border border-gray-600 cursor-pointer">Clear selection</button>
+      </div>
+
+      <!-- Ledger Table (Desktop) -->
+      <div class="hidden md:block glass-panel rounded-2xl border border-gray-800 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left">
+            <thead>
+              <tr class="bg-gray-900/90 text-gray-400 text-[11px] uppercase tracking-wider border-b border-gray-800 font-semibold">
+                <th class="p-3 w-8"><input type="checkbox" id="ledgerSelectAll" aria-label="Select all records shown" class="rounded border-gray-600 bg-gray-800 cursor-pointer"></th>
+                <th class="p-3">Date</th>
+                <th class="p-3">Platform</th>
+                <th class="p-3">Tax Regime</th>
+                <th class="p-3">Tax Treatment</th>
+                <th class="p-3">Event / Market Details</th>
+                <th class="p-3">Dates, Basis, Fees & Source</th>
+                <th class="p-3 text-right">Stake</th>
+                <th class="p-3 text-center">Odds</th>
+                <th class="p-3 text-center">Outcome</th>
+                <th class="p-3 text-right">Net P&L</th>
+                <th class="p-3 text-right">Withholding</th>
+                <th class="p-3 text-right">Tax Set-Aside</th>
+                <th class="p-3 text-center">Action</th>
+              </tr>
+            </thead>
+            <tbody id="bettingLedgerTableBody">
+              <!-- Dynamically rendered -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ======================================================== -->
+    <!-- Year-end preparation checklist -->
+    <div id="tab-readiness" class="tab-content-pane hidden space-y-6">
+      <section class="glass-panel rounded-2xl p-5 border border-cyan-500/20 space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div><p class="text-[11px] uppercase tracking-wider text-cyan-300 font-bold">Step 4 · Prepare your records</p><h2 class="text-xl font-bold text-white mt-1">Year-end readiness</h2><p class="text-sm text-gray-300 mt-1">Check this year’s records against your platform statements before sharing a summary with your preparer.</p></div>
+          <label class="text-xs text-gray-300">Tax year <select id="readinessTaxYear" class="ml-1 bg-gray-950 border border-gray-700 text-gray-100 rounded-lg px-2 py-1.5"></select></label>
+        </div>
+        <div id="readinessSummary" class="rounded-xl bg-gray-950/60 border border-gray-800 p-4"></div>
+        <div id="readinessChecklist" class="grid grid-cols-1 lg:grid-cols-2 gap-3"></div>
+        <div class="flex flex-wrap gap-2 pt-1">
+          <button id="readinessReviewBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-700 hover:bg-amber-600 text-white">Review flagged records</button>
+          <button id="readinessReconcileBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-gray-800 hover:bg-gray-700 text-gray-100 border border-gray-700">Compare statements</button>
+          <button id="readinessCsvBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-gray-800 hover:bg-gray-700 text-gray-100 border border-gray-700">Download activity CSV</button>
+          <button id="readinessReportBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-700 hover:bg-indigo-600 text-white">Download year-end summary</button>
+          <button id="readinessShareBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-cyan-800 hover:bg-cyan-700 text-white">Share year-end summary</button>
+        </div>
+        <p class="text-xs text-gray-400 border-t border-gray-800 pt-3">A “ready” checklist means your records and comparisons are complete in this app. It is not a tax filing determination. Review the exported records and tax treatment with your preparer.</p>
+      </section>
+    </div>
+
+    <!-- TAB 3: TAX PROFILE & ASSUMPTIONS                         -->
+    <!-- ======================================================== -->
+    <div id="tab-calculator" class="tab-content-pane hidden space-y-6">
+
+      <section class="glass-panel rounded-2xl p-5 border border-indigo-500/20 flex flex-wrap items-center justify-between gap-4">
+        <div><p class="text-[11px] uppercase tracking-wider text-indigo-300 font-bold">Step 2 · Personalize your estimate</p><h2 class="text-lg font-bold text-white mt-1">Tax profile & assumptions</h2><p class="text-xs text-gray-300 mt-1">Start with your state, filing status, and other income. Your dashboard estimate updates as you make changes.</p></div>
+        <button type="button" data-go-tab="dashboard" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-700 hover:bg-indigo-600 text-white">View estimate →</button>
+      </section>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+        <!-- Form Column 1: Personal & State Assumptions -->
+        <div class="glass-panel rounded-2xl p-5 border border-gray-800 space-y-4">
+          <div class="border-b border-gray-800 pb-3">
+            <h3 class="font-bold text-sm text-gray-200">Your tax situation</h3>
+            <p class="text-xs text-gray-400 mt-0.5">These details help estimate how activity may affect your taxes.</p>
+          </div>
+
+          <div>
+            <label for="profileState" class="block text-xs font-semibold text-gray-300 mb-1">State of Residence</label>
+            <select id="profileState" class="w-full bg-gray-900 border border-gray-700 text-gray-200 rounded-xl p-2.5 text-xs focus:ring-2 focus:ring-emerald-500">
+              <!-- Populated by JS -->
+            </select>
+            <p class="text-[11px] text-gray-400 mt-1">State figures are simplified estimates. Check current state and local rules before relying on them.</p>
+          </div>
+
+          <div>
+            <label for="profileFilingStatus" class="block text-xs font-semibold text-gray-300 mb-1">Federal Filing Status</label>
+            <select id="profileFilingStatus" class="w-full bg-gray-900 border border-gray-700 text-gray-200 rounded-xl p-2.5 text-xs focus:ring-2 focus:ring-emerald-500">
+              <option value="single">Single</option>
+              <option value="mfj">Married Filing Jointly</option>
+              <option value="hoh">Head of Household</option>
+              <option value="mfs">Married Filing Separately</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="profileOtherIncome" class="block text-xs font-semibold text-gray-300 mb-1">Estimated Other Income ($)</label>
+            <input type="number" id="profileOtherIncome" class="w-full bg-gray-900 border border-gray-700 text-gray-200 rounded-xl p-2.5 text-xs focus:ring-2 focus:ring-emerald-500" placeholder="e.g. 75000">
+            <p class="text-[11px] text-gray-400 mt-1">W-2 salary, 1099 freelance, dividends, capital gains.</p>
+          </div>
+        </div>
+
+        <!-- Form Column 2: Betting Activity Inputs -->
+        <div class="glass-panel rounded-2xl p-5 border border-gray-800 space-y-4">
+          <div class="border-b border-gray-800 pb-3 flex items-center justify-between">
+            <div>
+              <h3 class="font-bold text-sm text-gray-200">Betting activity</h3>
+              <p class="text-xs text-gray-400 mt-0.5">Usually synced from your ledger; manual amounts are available too.</p>
+            </div>
+          </div>
+
+          <!-- Auto sync toggle -->
+          <div class="flex items-center justify-between p-2.5 rounded-xl bg-gray-900/80 border border-gray-800">
+            <span class="text-xs text-gray-300">Auto-Calculate from Betting Ledger</span>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input type="checkbox" id="autoSyncWinnings" aria-label="Auto-calculate winnings from the betting ledger" class="sr-only peer" checked>
+              <div class="w-9 h-5 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
+            </label>
+          </div>
+
+          <div>
+            <label for="profileGamblingWinnings" class="block text-xs font-semibold text-gray-300 mb-1">Gross Gambling & Event Winnings ($)</label>
+            <input type="number" id="profileGamblingWinnings" class="w-full bg-gray-900 border border-gray-700 text-gray-200 rounded-xl p-2.5 text-xs focus:ring-2 focus:ring-emerald-500 font-mono">
+            <p class="text-[11px] text-gray-400 mt-1">Total dollars won (reported on Form 1040 Schedule 1 line 8b). With auto-calculate on, this shows the selected tax year from your ledger.</p>
+          </div>
+
+          <div>
+            <label for="profileGamblingLosses" class="block text-xs font-semibold text-gray-300 mb-1">Gross Gambling Losses ($)</label>
+            <input type="number" id="profileGamblingLosses" class="w-full bg-gray-900 border border-gray-700 text-gray-200 rounded-xl p-2.5 text-xs focus:ring-2 focus:ring-emerald-500 font-mono">
+            <p class="text-[11px] text-gray-400 mt-1">Deductible ONLY on Schedule A up to amount of winnings.</p>
+          </div>
+
+          <div>
+            <label for="profileFederalWithholding" class="block text-xs font-semibold text-gray-300 mb-1">Federal Withholding from W-2G ($)</label>
+            <input type="number" id="profileFederalWithholding" class="w-full bg-gray-900 border border-gray-700 text-gray-200 rounded-xl p-2.5 text-xs focus:ring-2 focus:ring-emerald-500 font-mono">
+            <p class="text-[11px] text-gray-400 mt-1">Taxes automatically withheld by books (Form W-2G box 4).</p>
+          </div>
+        </div>
+
+        <!-- Form Column 3: Itemized Deductions & Strategy -->
+        <div class="glass-panel rounded-2xl p-5 border border-gray-800 space-y-4">
+          <div class="border-b border-gray-800 pb-3">
+            <h3 class="font-bold text-sm text-gray-200">Deductions & savings preference</h3>
+            <p class="text-xs text-gray-400 mt-0.5">Optional details can refine your estimate and suggested reserve.</p>
+          </div>
+
+          <div>
+            <label for="profileItemizedDeductions" class="block text-xs font-semibold text-gray-300 mb-1">Other Estimated Itemized Deductions ($)</label>
+            <input type="number" id="profileItemizedDeductions" class="w-full bg-gray-900 border border-gray-700 text-gray-200 rounded-xl p-2.5 text-xs focus:ring-2 focus:ring-emerald-500" placeholder="e.g. 4500">
+            <p class="text-[11px] text-gray-400 mt-1">SALT (capped at $10k), mortgage interest, charitable gifts.</p>
+          </div>
+
+          <div>
+            <label for="profileCapitalLossCarryforward" class="block text-xs font-semibold text-gray-300 mb-1">Capital Loss Carryforward Entering Your Earliest Year ($)</label>
+            <input type="number" min="0" step="0.01" id="profileCapitalLossCarryforward" class="w-full bg-gray-900 border border-gray-700 text-gray-200 rounded-xl p-2.5 text-xs font-mono focus:ring-2 focus:ring-emerald-500" placeholder="0">
+            <p class="text-[11px] text-gray-400 mt-1">Offsets prediction-contract gains first, then up to $3,000 ($1,500 MFS) of ordinary income per year. Later years receive each year&rsquo;s unused loss automatically when the option below is on.</p>
+          </div>
+
+          <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-gray-900/80 border border-gray-800 cursor-pointer">
+            <input type="checkbox" id="profileAutoCarryforward" class="mt-0.5 rounded border-gray-600 bg-gray-800 text-emerald-500 focus:ring-emerald-500">
+            <span class="text-xs text-gray-300">
+              <strong class="block text-gray-200">Carry unused capital losses forward between years</strong>
+              <span class="text-[11px] text-gray-400">Turn off to apply the figure above to every year instead.</span>
+            </span>
+          </label>
+
+          <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-gray-900/80 border border-gray-800 cursor-pointer">
+            <input type="checkbox" id="profileAssumeLossCapRepeal" class="mt-0.5 rounded border-gray-600 bg-gray-800 text-amber-500 focus:ring-amber-500">
+            <span class="text-xs text-gray-300">
+              <strong class="block text-gray-200">What-if: restore a 100% wagering-loss deduction for 2026+</strong>
+              <span class="text-[11px] text-gray-400">Current law limits 2026 deductible wagering losses to 90%. Repeal proposals exist but are not law; turn this on only to compare.</span>
+            </span>
+          </label>
+
+          <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-gray-900/80 border border-gray-800 cursor-pointer">
+            <input type="checkbox" id="profileSection1256" class="mt-0.5 rounded border-gray-600 bg-gray-800 text-emerald-500 focus:ring-emerald-500">
+            <span class="text-xs text-gray-300">
+              <strong class="block text-gray-200">Model IRC § 1256 (60/40 split) for Kalshi &amp; ForecastEx</strong>
+              <span class="text-[11px] text-gray-400">Illustrative election treating CFTC DCM contracts as 60% long-term / 40% short-term capital gain. Confirm eligibility with a CPA.</span>
+            </span>
+          </label>
+
+          <div>
+            <label for="profileReserveStrategy" class="block text-xs font-semibold text-gray-300 mb-1">Set-Aside Reserve Formula</label>
+            <select id="profileReserveStrategy" class="w-full bg-gray-900 border border-gray-700 text-gray-200 rounded-xl p-2.5 text-xs focus:ring-2 focus:ring-emerald-500">
+              <option value="conservative">Conservative: Top Marginal Bracket (Fed + State)</option>
+              <option value="effective">Effective Blended Tax Rate</option>
+            </select>
+            <p class="text-[11px] text-gray-400 mt-1">Top marginal guarantees you are 100% covered against tax surprises.</p>
+          </div>
+
+          <div class="p-3 rounded-xl bg-gray-900/60 border border-gray-800 text-xs text-gray-400 space-y-1.5">
+            <div class="font-semibold text-gray-300">Why Itemized Deductions Matter:</div>
+            <p class="text-[11px] leading-relaxed">
+              If your other itemized deductions plus gambling losses are less than the standard deduction (<span id="standardDeductionHint">your standard deduction</span>), taking the standard deduction means <strong>you receive no tax benefit from gambling losses</strong>.
+            </p>
+          </div>
+          <div class="pt-2 border-t border-gray-800 flex flex-wrap items-center justify-between gap-2">
+            <p id="profileReviewStatus" class="text-xs text-gray-300">Review these details before relying on an estimate.</p>
+            <button id="profileReviewedBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-900 hover:bg-cyan-800 text-cyan-100 border border-cyan-700">I’ve reviewed this profile</button>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- ======================================================== -->
+    <!-- TAB 4: INTEGRATIONS (KALSHI & SPORTSBOOKS)                -->
+    <!-- ======================================================== -->
+    <div id="tab-integrations" class="tab-content-pane hidden space-y-6">
+
+      <div class="glass-panel rounded-2xl p-6 border border-gray-800">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-gray-800 pb-5">
+          <div>
+            <h3 class="font-bold text-lg text-gray-200">Connected Sportsbooks & Prediction Markets</h3>
+            <p class="text-xs text-gray-400 mt-1">
+              <strong>Demonstration only:</strong> BetTax does not connect to any sportsbook or exchange. The cards and the sync button below use sample data to show how a live feed could look. To add real activity, import a statement from the Activity tab.
+            </p>
+          </div>
+          <button onclick="window.betTaxApp.simulatePlatformSync()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-700 hover:bg-emerald-700 text-white transition flex items-center gap-2">
+            <span>⚡ Simulate Incoming Webhook</span>
+          </button>
+        </div>
+
+        <div id="integrationCardsList" class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
+          <!-- Dynamically populated -->
+        </div>
+
+        <!-- Read-Only Polymarket Polygon Wallet Lookup -->
+        <div class="mt-6 p-4 rounded-xl bg-purple-950/20 border border-purple-500/30 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 class="text-sm font-bold text-purple-200">Polymarket Read-Only Wallet Import (Polygon)</h4>
+              <p class="text-xs text-gray-300 mt-0.5">Fetch public closed USDC positions directly from a Polygon address without connecting private keys or signing transactions.</p>
+            </div>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-purple-950 text-purple-300 border border-purple-800">Read-Only Public API</span>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="polymarketWalletAddress" aria-label="Polymarket wallet address" type="text" placeholder="0x... (42-character Polygon wallet address)" class="flex-1 bg-gray-950 border border-gray-700 text-gray-100 rounded-xl px-3 py-2 text-xs font-mono focus:ring-2 focus:ring-purple-500 focus:outline-none">
+            <button id="importPolymarketWalletBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-purple-700 hover:bg-purple-600 text-white transition whitespace-nowrap cursor-pointer">Import Closed Positions</button>
+          </div>
+          <p id="polymarketWalletStatus" class="text-xs text-gray-400" aria-live="polite"></p>
+        </div>
+
+        <div class="mt-8 p-5 rounded-xl bg-gray-900/90 border border-gray-800 text-xs text-gray-400 space-y-3">
+          <div class="font-bold text-gray-200 flex items-center gap-2 text-sm">
+            <span>💡</span>
+            <span>How Prediction Markets Differ from Traditional Sportsbooks:</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+            <div class="p-3.5 rounded-xl bg-gray-950/80 border border-gray-800 space-y-1.5">
+              <span class="font-bold text-emerald-400 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                <span>🏈</span>
+                <span>Sportsbooks (DraftKings, FanDuel, BetMGM)</span>
+              </span>
+              <p class="text-[11px] text-gray-300 leading-relaxed">
+                Wagering tax treatment depends on wager and tax year. Form W-2G reporting and withholding thresholds vary by game and date. Wagering losses are subject to federal § 165(d) limits and generally require itemizing.
+              </p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-gray-950/80 border border-gray-800 space-y-1.5">
+              <span class="font-bold text-teal-400 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                <span>📈</span>
+                <span>CFTC &amp; Brokerage Contracts (Kalshi, ForecastEx, Robinhood)</span>
+              </span>
+              <p class="text-[11px] text-gray-300 leading-relaxed">
+                Kalshi and ForecastEx operate as CFTC-regulated event-contract exchanges, while Robinhood offers retail event-contract access. Regulatory status and tax forms do not, by themselves, determine federal income-tax classification—review actual year-end tax documents and contract facts.
+              </p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-gray-950/80 border border-gray-800 space-y-1.5">
+              <span class="font-bold text-purple-400 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                <span>🔮</span>
+                <span>Web3 &amp; Legacy Markets (Polymarket, PredictIt)</span>
+              </span>
+              <p class="text-[11px] text-gray-300 leading-relaxed">
+                Polymarket activity may involve on-chain assets and contract settlements, while PredictIt charges explicit profit/withdrawal fees and may issue Form 1099-MISC rather than 1099-B. Retain wallet/statement records and have the contract, fee, and asset treatment reviewed.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ======================================================== -->
+    <!-- TAB 5: CLASS PRESENTATION & TAX TRAPS                    -->
+    <!-- ======================================================== -->
+    <div id="tab-presentation" class="tab-content-pane hidden space-y-6">
+
+      <div class="glass-panel rounded-2xl p-6 border border-gray-800">
+        <div class="border-b border-gray-800 pb-4">
+          <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Educational Guide</span>
+          <h2 class="text-xl font-bold text-white mt-1">Five Common Pitfalls in Betting &amp; Prediction-Market Taxes</h2>
+          <p class="text-xs text-gray-400 mt-1">
+            How the rules behind these estimates work, and why recreational bettors are often surprised by a tax bill. General information, not advice.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+          
+          <!-- Pitfall 1 -->
+          <div class="p-5 rounded-xl bg-gray-900/60 border border-gray-800 space-y-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xl">🪤</span>
+              <h3 class="font-bold text-sm text-amber-400">1. The Standard Deduction Trap (IRC § 165(d))</h3>
+            </div>
+            <p class="text-xs text-gray-300 leading-relaxed">
+              Wagering results are not simply reduced to one net-profit figure. Winning amounts are reported as income, while deductible losses follow IRC § 165(d) and itemization rules. For tax years beginning in 2026, the federal loss deduction is further limited to 90% of losses and capped at gains.
+            </p>
+            <div class="p-2.5 rounded bg-gray-950/80 border border-gray-800 text-[11px] text-gray-400">
+              <strong>Example:</strong> Whether losses lower taxable income depends on tax year, total itemized deductions, and the wagering-loss cap. The calculation audit trail shows the formula used.
+            </div>
+          </div>
+
+          <!-- Pitfall 2 -->
+          <div class="p-5 rounded-xl bg-gray-900/60 border border-gray-800 space-y-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xl">🗺️</span>
+              <h3 class="font-bold text-sm text-red-400">2. State Rules Need Their Own Review</h3>
+            </div>
+            <p class="text-xs text-gray-300 leading-relaxed">
+              State income-tax treatment does not always match federal treatment and varies by jurisdiction and year. This app's state rates and loss flags are simplified estimates, not verified state-return rules.
+            </p>
+            <div class="p-2.5 rounded bg-gray-950/80 border border-gray-800 text-[11px] text-gray-400">
+              <strong>Next step:</strong> Confirm residence, where activity was sourced, local tax, current-year rates, deductions, and state conformity before using a state amount.
+            </div>
+          </div>
+
+          <!-- Pitfall 3 -->
+          <div class="p-5 rounded-xl bg-gray-900/60 border border-gray-800 space-y-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xl">⏱️</span>
+              <h3 class="font-bold text-sm text-cyan-400">3. The Session Method vs. Ticket Method (Rev. Rul. 54-339)</h3>
+            </div>
+            <p class="text-xs text-gray-300 leading-relaxed">
+              This app records individual settled transactions and aggregates them by settlement tax year. That recordkeeping choice does not decide whether a session method, wagering treatment, or capital treatment applies to a particular activity.
+            </p>
+            <div class="p-2.5 rounded bg-gray-950/80 border border-gray-800 text-[11px] text-gray-400">
+              <strong>Recordkeeping:</strong> BetTax stores dates, basis, proceeds, fees, treatment choice, and source references so estimates can be traced to ledger entries.
+            </div>
+          </div>
+
+          <!-- Pitfall 4 -->
+          <div class="p-5 rounded-xl bg-gray-900/60 border border-gray-800 space-y-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xl">🧾</span>
+              <h3 class="font-bold text-sm text-emerald-400">4. Form W-2G Threshold Misconception</h3>
+            </div>
+            <p class="text-xs text-gray-300 leading-relaxed">
+              Many recreational bettors think: <em>"If I didn't receive a W-2G, I don't have to report it."</em> This is legally incorrect. All income is taxable under IRC § 61 regardless of whether a Form W-2G was issued.
+            </p>
+            <div class="p-2.5 rounded bg-gray-950/80 border border-gray-800 text-[11px] text-gray-400">
+              <strong>Reminder:</strong> Reporting thresholds and withholding rules vary by wager type and date. For sports betting and similar wagers, the reporting test rose from $600 to $2,000 for payments made in 2026 (the win must also be at least 300 times the wager), and 24% federal withholding applies when the win minus the wager exceeds $5,000. A missing W-2G does not make a win tax-free.
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Case Study 5: The Segregated Tax Advantage -->
+        <div class="mt-6 p-5 rounded-xl bg-gray-900/90 border border-teal-500/30 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xl">⚖️</span>
+              <h3 class="font-bold text-sm text-teal-300">5. Same Ledger P&amp;L, Different Possible Tax Treatments</h3>
+            </div>
+            <span class="text-xs px-2.5 py-0.5 rounded bg-teal-950 text-teal-300 border border-teal-800 font-semibold">Illustration only</span>
+          </div>
+          <p class="text-xs text-gray-300 leading-relaxed">
+            Consider two hypothetical classifications for the same $30,000 of gross wins and $28,000 of losses. The venue alone does not decide the tax treatment; this example does not calculate a filing amount or tax savings.
+          </p>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-mono">
+            <div class="p-4 rounded-xl bg-gray-950 border border-amber-900/40 space-y-2.5">
+              <div class="font-bold text-amber-400 font-sans flex items-center justify-between text-sm">
+                <span>🏈 On DraftKings (Wagering)</span>
+                <span class="text-[10px] text-amber-300 px-1.5 py-0.5 rounded bg-amber-950/60 border border-amber-800">Assumes wagering treatment</span>
+              </div>
+              <div class="text-gray-300 space-y-1.5 text-[11px]">
+                <div class="flex justify-between"><span>Gross Winnings Reported:</span><span class="text-white font-bold">$30,000</span></div>
+                <div class="flex justify-between"><span>Potential 2026 loss limit:</span><span class="text-amber-300">90% of losses, capped at gains</span></div>
+                <div class="flex justify-between"><span>Deduction treatment:</span><span class="text-amber-300">Depends on itemizing</span></div>
+                <div class="flex justify-between border-t border-gray-800 pt-1 font-bold"><span>State / total tax:</span><span class="text-gray-300">Requires jurisdiction-specific calculation</span></div>
+                <div class="text-[11px] text-amber-300 font-sans pt-1 border-t border-gray-800/60 leading-relaxed">
+                  ⚠️ Federal wager rules are year-specific; the app's state estimate is a proxy.
+                </div>
+              </div>
+            </div>
+            <div class="p-4 rounded-xl bg-gray-950 border border-purple-900/40 space-y-2.5">
+              <div class="font-bold text-purple-300 font-sans flex items-center justify-between text-sm">
+                <span>🔮 On Kalshi / Polymarket</span>
+                <span class="text-[10px] text-purple-300 px-1.5 py-0.5 rounded bg-purple-950/60 border border-purple-800">Capital treatment assumed only for illustration</span>
+              </div>
+              <div class="text-gray-300 space-y-1.5 text-[11px]">
+                <div class="flex justify-between"><span>Example net result:</span><span class="text-white font-bold">+$2,000</span></div>
+                <div class="flex justify-between"><span>Tax classification:</span><span class="text-purple-300">Requires contract-specific review</span></div>
+                <div class="flex justify-between"><span>Capital rates / loss limits:</span><span class="text-purple-300">Not modeled</span></div>
+                <div class="flex justify-between border-t border-gray-800 pt-1 font-bold"><span>State / total tax:</span><span class="text-gray-300">Requires jurisdiction-specific calculation</span></div>
+                <div class="text-[11px] text-emerald-300 font-sans pt-1 border-t border-gray-800/60 leading-relaxed">
+                  Do not infer a tax advantage from platform type alone.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-8 border-t border-gray-800 pt-5 flex items-center justify-between text-xs text-gray-400">
+          <span>Educational summary, not tax advice</span>
+          <span>References: IRC § 61, § 165(d), Form 1099-B, Form 8949</span>
+        </div>
+      </div>
+
+    </div>
+
+    </main>
+
+    <footer id="appFooter" class="border-t border-gray-800 pt-4 text-[11px] text-gray-400 space-y-1.5" role="contentinfo">
+      <p><strong class="text-gray-300">Estimates only.</strong> BetTax organizes records and shows illustrative tax estimates. It is not tax software, a tax return, or tax advice. Check every figure against your platform statements and with a qualified tax professional before you file or pay.</p>
+      <p>Your records stay in this browser on this device and are not uploaded. Federal rules loaded for <span id="footerRuleYears"></span> (reviewed <span id="footerRulesReviewed"></span>). State figures are simplified. Engine <span id="footerEngineVersion"></span>.</p>
+    </footer>
+
+    <!-- Mobile Bottom Navigation Bar -->
+    <nav id="mobileBottomNav" aria-label="Mobile quick navigation" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-gray-950/95 backdrop-blur-lg border-t border-gray-800 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+      <div class="grid grid-cols-5 gap-1 text-[10px] font-semibold">
+        <button type="button" data-tab="dashboard" class="mobile-nav-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-emerald-300">
+          <span class="text-base leading-none">📊</span>
+          <span>Overview</span>
+        </button>
+        <button type="button" data-tab="ledger" class="mobile-nav-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-gray-300">
+          <span class="text-base leading-none">📋</span>
+          <span>Activity</span>
+        </button>
+        <button type="button" onclick="document.getElementById('openAddBetModalBtn').click()" class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl bg-emerald-700 text-white">
+          <span class="text-base leading-none">+</span>
+          <span>Log</span>
+        </button>
+        <button type="button" data-tab="calculator" class="mobile-nav-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-gray-300">
+          <span class="text-base leading-none">⚙️</span>
+          <span>Profile</span>
+        </button>
+        <button type="button" onclick="document.getElementById('vaultStatusBtn').click()" class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-gray-300">
+          <span class="text-base leading-none">🛡️</span>
+          <span>Security</span>
+        </button>
+      </div>
+    </nav>
+
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- ADD WAGER / CONTRACT MODAL                               -->
+  <!-- ======================================================== -->
+  <div id="addBetModal" class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 hidden" role="dialog" aria-modal="true" aria-labelledby="addBetModalTitle">
+    <div class="bg-gray-900 border border-gray-700 rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-gray-800 pb-3">
+        <h3 id="addBetModalTitle" class="font-bold text-base text-white">Log Wager or Event Contract</h3>
+        <button id="closeAddBetModalBtn" type="button" class="text-gray-400 hover:text-white text-lg cursor-pointer" aria-label="Close">✕</button>
+      </div>
+
+      <form id="addBetForm" class="space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="newBetPlatform" class="block text-xs text-gray-400 mb-1">Platform</label>
+            <select id="newBetPlatform" class="w-full bg-gray-800 border border-gray-700 text-gray-200 rounded-xl p-2 text-xs focus:ring-1 focus:ring-emerald-500">
+              <option value="kalshi">Kalshi (CFTC Contract)</option>
+              <option value="forecastex">ForecastEx (IBKR / CFTC)</option>
+              <option value="robinhood">Robinhood (Event Contract)</option>
+              <option value="predictit">PredictIt (Political Market)</option>
+              <option value="polymarket">Polymarket (Polygon USDC)</option>
+              <option value="draftkings" selected>DraftKings</option>
+              <option value="fanduel">FanDuel</option>
+              <option value="betmgm">BetMGM</option>
+            </select>
+          </div>
+          <div>
+            <label for="newBetCategory" class="block text-xs text-gray-400 mb-1">Category</label>
+            <input type="text" id="newBetCategory" value="NFL Football" class="w-full bg-gray-800 border border-gray-700 text-gray-200 rounded-xl p-2 text-xs">
+          </div>
+        </div>
+
+        <div>
+          <label for="newBetMarket" class="block text-xs text-gray-400 mb-1">Market / Event Description</label>
+          <input type="text" id="newBetMarket" placeholder="e.g. Philadelphia Eagles -3.5 or Fed Interest Rate Decision" required class="w-full bg-gray-800 border border-gray-700 text-gray-200 rounded-xl p-2 text-xs">
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="newBetType" class="block text-xs text-gray-400 mb-1">Wager Type</label>
+            <select id="newBetType" class="w-full bg-gray-800 border border-gray-700 text-gray-200 rounded-xl p-2 text-xs">
+              <option value="Straight">Straight</option>
+              <option value="Parlay">Parlay</option>
+              <option value="Event Contract">Event Contract</option>
+              <option value="Binary Option (USDC)">Binary Option (USDC)</option>
+              <option value="Political Share">Political Share</option>
+              <option value="Prop">Prop</option>
+            </select>
+          </div>
+          <div>
+            <label for="newBetStake" class="block text-xs text-gray-400 mb-1">Stake ($)</label>
+            <input type="number" id="newBetStake" step="any" placeholder="100" required class="w-full bg-gray-800 border border-gray-700 text-gray-200 rounded-xl p-2 text-xs font-mono">
+          </div>
+          <div>
+            <label for="newBetOdds" class="block text-xs text-gray-400 mb-1">Odds / Price</label>
+            <input type="text" id="newBetOdds" placeholder="+150" class="w-full bg-gray-800 border border-gray-700 text-gray-200 rounded-xl p-2 text-xs font-mono">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="newBetOutcome" class="block text-xs text-gray-400 mb-1">Outcome</label>
+            <select id="newBetOutcome" class="w-full bg-gray-800 border border-gray-700 text-gray-200 rounded-xl p-2 text-xs">
+              <option value="won">Won</option>
+              <option value="lost">Lost</option>
+              <option value="pending">Pending</option>
+            </select>
+          </div>
+          <div>
+            <label for="newBetPayout" class="block text-xs text-gray-400 mb-1">Gross Proceeds / Payout ($)</label>
+            <input type="number" id="newBetPayout" step="any" placeholder="250" class="w-full bg-gray-800 border border-gray-700 text-gray-200 rounded-xl p-2 text-xs font-mono">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="newBetWithholding" class="block text-xs text-gray-400 mb-1">Form W-2G Withheld ($)</label>
+            <input type="number" id="newBetWithholding" step="any" placeholder="0" class="w-full bg-gray-800 border border-gray-700 text-gray-200 rounded-xl p-2 text-xs font-mono">
+          </div>
+          <div>
+            <label for="newBetDate" class="block text-xs text-gray-400 mb-1">Date & Time</label>
+            <input type="datetime-local" id="newBetDate" class="w-full bg-gray-800 border border-gray-700 text-gray-200 rounded-xl p-2 text-xs">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div><label for="newBetAcquisitionDate" class="block text-xs text-gray-300 mb-1">Acquisition Date</label><input type="date" id="newBetAcquisitionDate" class="w-full bg-gray-800 border border-gray-700 text-gray-100 rounded-xl p-2 text-xs"></div>
+          <div><label for="newBetSettlementDate" class="block text-xs text-gray-300 mb-1">Settlement Date</label><input type="date" id="newBetSettlementDate" class="w-full bg-gray-800 border border-gray-700 text-gray-100 rounded-xl p-2 text-xs"></div>
+          <div><label for="newBetFees" class="block text-xs text-gray-300 mb-1">Fees ($)</label><input type="number" min="0" step="0.01" id="newBetFees" value="0" class="w-full bg-gray-800 border border-gray-700 text-gray-100 rounded-xl p-2 text-xs font-mono"></div>
+        </div>
+
+        <div id="predictItFeeHelperRow" class="hidden rounded-xl bg-rose-950/30 border border-rose-800/50 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span id="predictItFeePreview" class="text-rose-200">10% profit fee = $0.00</span>
+          <button id="applyPredictItFeeBtn" type="button" class="px-2.5 py-1 rounded-lg bg-rose-800 hover:bg-rose-700 text-white font-semibold cursor-pointer">Apply PredictIt 10% fee</button>
+        </div>
+
+        <div><label for="newBetSourceReference" class="block text-xs text-gray-300 mb-1">Source reference</label><input type="text" id="newBetSourceReference" placeholder="Statement filename, platform trade ID, or wallet transaction hash" class="w-full bg-gray-800 border border-gray-700 text-gray-100 rounded-xl p-2 text-xs"><p class="text-[10px] text-gray-400 mt-1">BetTax stores the reference text, not the document itself.</p></div>
+
+        <div>
+          <label for="newBetNotes" class="block text-xs text-gray-400 mb-1">Notes</label>
+          <input type="text" id="newBetNotes" placeholder="Optional notes" class="w-full bg-gray-800 border border-gray-700 text-gray-200 rounded-xl p-2 text-xs">
+        </div>
+
+        <div class="pt-3 border-t border-gray-800 flex justify-end gap-2">
+          <button type="button" onclick="document.getElementById('addBetModal').classList.add('hidden')" class="px-4 py-2 rounded-xl text-xs font-medium text-gray-400 hover:text-white">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-700 hover:bg-emerald-700 text-white transition">Save to Ledger</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- SECURITY & ENCRYPTED BACKUP MODAL                        -->
+  <!-- ======================================================== -->
+  <div id="securityModal" class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 hidden" role="dialog" aria-modal="true" aria-labelledby="securityModalTitle">
+    <div class="bg-gray-900 border border-gray-700 rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl space-y-5">
+      <div class="flex items-center justify-between border-b border-gray-800 pb-3">
+        <div>
+          <h3 id="securityModalTitle" class="font-bold text-base text-white">Security &amp; Encrypted Save</h3>
+          <p class="text-[11px] text-gray-400 mt-0.5">Client-side AES-256-GCM encryption (PBKDF2-SHA256, 210,000 iterations). Nothing leaves your browser.</p>
+        </div>
+        <button id="closeSecurityModalBtn" type="button" class="text-gray-400 hover:text-white text-lg cursor-pointer" aria-label="Close">✕</button>
+      </div>
+
+      <div id="securityVaultStatusBanner" class="rounded-xl p-3 text-xs border border-gray-800 bg-gray-950/70 text-gray-300"></div>
+      <div id="securityModalFeedback" class="hidden rounded-xl p-3 text-xs border" aria-live="polite"></div>
+
+      <!-- Enable Browser Vault Encryption -->
+      <form id="securityEnableForm" class="rounded-xl border border-gray-800 bg-gray-950/50 p-4 space-y-3">
+        <div>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-300">Encrypt Browser Storage</h4>
+          <p class="text-[11px] text-gray-400 mt-1">Lock your saved profile and betting ledger with a passphrase (minimum 8 characters). There is no password reset if forgotten.</p>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="securityNewVaultPassphrase" class="block text-xs text-gray-300 mb-1">Passphrase</label>
+            <input id="securityNewVaultPassphrase" type="password" minlength="8" autocomplete="new-password" placeholder="At least 8 characters" class="w-full bg-gray-800 border border-gray-700 text-gray-100 rounded-xl p-2 text-xs">
+            <p id="securityNewPassphraseStrength" class="text-[11px] mt-1 text-gray-400"></p>
+          </div>
+          <div>
+            <label for="securityConfirmVaultPassphrase" class="block text-xs text-gray-300 mb-1">Confirm Passphrase</label>
+            <input id="securityConfirmVaultPassphrase" type="password" minlength="8" autocomplete="new-password" placeholder="Re-enter passphrase" class="w-full bg-gray-800 border border-gray-700 text-gray-100 rounded-xl p-2 text-xs">
+          </div>
+        </div>
+        <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-700 hover:bg-emerald-700 text-white transition cursor-pointer">Enable Vault Encryption</button>
+      </form>
+
+      <!-- Manage Active Encrypted Vault -->
+      <div id="securityManageSection" class="hidden rounded-xl border border-emerald-500/30 bg-emerald-950/10 p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-300">Manage Vault Passphrase</h4>
+          <button id="securityLockNowBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-950 hover:bg-amber-900 text-amber-200 border border-amber-700 cursor-pointer">🔒 Lock Vault Now</button>
+        </div>
+        <form id="securityChangePassphraseForm" class="space-y-3">
+          <div>
+            <label for="securityCurrentPassphrase" class="block text-xs text-gray-300 mb-1">Current Passphrase</label>
+            <input id="securityCurrentPassphrase" type="password" autocomplete="current-password" placeholder="Required to update or disable" class="w-full bg-gray-800 border border-gray-700 text-gray-100 rounded-xl p-2 text-xs">
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="securityUpdatedPassphrase" class="block text-xs text-gray-300 mb-1">New Passphrase</label>
+              <input id="securityUpdatedPassphrase" type="password" minlength="8" autocomplete="new-password" placeholder="At least 8 characters" class="w-full bg-gray-800 border border-gray-700 text-gray-100 rounded-xl p-2 text-xs">
+              <p id="securityUpdatedPassphraseStrength" class="text-[11px] mt-1 text-gray-400"></p>
+            </div>
+            <div>
+              <label for="securityConfirmUpdatedPassphrase" class="block text-xs text-gray-300 mb-1">Confirm New Passphrase</label>
+              <input id="securityConfirmUpdatedPassphrase" type="password" minlength="8" autocomplete="new-password" placeholder="Re-enter new passphrase" class="w-full bg-gray-800 border border-gray-700 text-gray-100 rounded-xl p-2 text-xs">
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-700 hover:bg-emerald-700 text-white transition cursor-pointer">Update Passphrase</button>
+            <button id="securityDisableVaultBtn" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-gray-800 hover:bg-red-950 text-red-300 border border-red-800/60 transition cursor-pointer">Disable Encryption</button>
+          </div>
+        </form>
+        <div class="pt-3 border-t border-emerald-900/50 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <label for="securityAutoLockSelect" class="text-gray-300">Auto-lock after inactivity</label>
+          <select id="securityAutoLockSelect" class="bg-gray-900 border border-gray-700 text-gray-100 rounded-lg px-2.5 py-1.5 text-xs">
+            <option value="5">5 minutes</option>
+            <option value="15" selected>15 minutes</option>
+            <option value="30">30 minutes</option>
+            <option value="0">Never</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Encrypted Backup Export / Restore -->
+      <div class="rounded-xl border border-indigo-500/25 bg-gray-950/60 p-4 space-y-4">
+        <div>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-300">Encrypted Backup File (.bettax.json)</h4>
+          <p class="text-[11px] text-gray-400 mt-1">Save a portable, passphrase-encrypted copy of your tax profile and ledger to move between browsers or keep an offline backup.</p>
+        </div>
+
+        <form id="backupExportForm" class="flex flex-col sm:flex-row items-stretch sm:items-end gap-2">
+          <div class="flex-1">
+            <label for="backupExportPassphrase" class="block text-xs text-gray-300 mb-1">Backup Passphrase (min 8 chars)</label>
+            <input id="backupExportPassphrase" type="password" minlength="8" autocomplete="new-password" placeholder="Passphrase to lock backup file" class="w-full bg-gray-800 border border-gray-700 text-gray-100 rounded-xl p-2 text-xs">
+          </div>
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-700 hover:bg-indigo-600 text-white transition whitespace-nowrap cursor-pointer">Download Encrypted Backup</button>
+          <button type="submit" data-share="true" class="px-4 py-2 rounded-xl text-xs font-semibold bg-cyan-800 hover:bg-cyan-700 text-white transition whitespace-nowrap cursor-pointer">Share</button>
+        </form>
+
+        <form id="backupImportForm" class="pt-3 border-t border-gray-800 space-y-2.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end">
+            <div>
+              <label for="backupImportFile" class="block text-xs text-gray-300 mb-1">Restore Backup File</label>
+              <input id="backupImportFile" type="file" accept=".json,.bettax.json,application/json" class="block w-full text-xs text-gray-300 file:mr-2 file:rounded-lg file:border-0 file:bg-gray-800 file:px-2.5 file:py-1.5 file:text-xs file:font-semibold file:text-gray-100 hover:file:bg-gray-700">
+            </div>
+            <div>
+              <label for="backupImportPassphrase" class="block text-xs text-gray-300 mb-1">Backup Passphrase</label>
+              <input id="backupImportPassphrase" type="password" autocomplete="off" placeholder="Passphrase for backup file" class="w-full bg-gray-800 border border-gray-700 text-gray-100 rounded-xl p-2 text-xs">
+            </div>
+          </div>
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-gray-800 hover:bg-gray-700 text-gray-100 border border-gray-600 transition cursor-pointer">Restore Encrypted Backup</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Install / Get the app (QR code) -->
+  <div id="installModal" class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 hidden" role="dialog" aria-modal="true" aria-labelledby="installModalTitle">
+    <div class="bg-gray-900 border border-gray-700 rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl space-y-4">
+      <div class="flex items-start justify-between border-b border-gray-800 pb-3">
+        <div>
+          <h3 id="installModalTitle" class="font-bold text-base text-white">Get BetTax on your phone</h3>
+          <p class="text-[11px] text-gray-400 mt-0.5">It installs like an app, opens full screen, and keeps working offline.</p>
+        </div>
+        <button id="closeInstallModalBtn" type="button" class="text-gray-400 hover:text-white text-lg cursor-pointer" aria-label="Close">✕</button>
+      </div>
+
+      <div class="hidden sm:block space-y-2">
+        <div id="installQrWrap" class="mx-auto w-52 h-52 rounded-xl overflow-hidden bg-white"></div>
+        <p class="text-center text-xs text-gray-300">Point your phone camera at the code, then open the link.</p>
+      </div>
+
+      <div>
+        <label for="installUrlInput" class="block text-xs font-semibold text-gray-300 mb-1">Link</label>
+        <div class="flex items-center gap-2">
+          <input id="installUrlInput" type="text" readonly class="w-full min-w-0 bg-gray-950 border border-gray-700 text-gray-100 rounded-xl p-2 text-xs font-mono select-all">
+          <button id="installCopyBtn" type="button" class="shrink-0 px-3 py-2 rounded-xl text-xs font-semibold bg-gray-800 hover:bg-gray-700 text-gray-100 border border-gray-600 cursor-pointer">Copy</button>
+        </div>
+        <p id="installUrlNote" class="text-[11px] text-gray-400 mt-1"></p>
+      </div>
+
+      <button id="installNowBtn" type="button" class="hidden w-full px-4 py-2.5 rounded-xl text-sm font-semibold bg-emerald-700 hover:bg-emerald-700 text-white cursor-pointer">Install on this device</button>
+
+      <div class="grid grid-cols-1 gap-3 text-xs text-gray-300">
+        <section class="rounded-xl bg-gray-950/70 border border-gray-800 p-3">
+          <h4 class="font-semibold text-gray-100">iPhone or iPad (use Safari)</h4>
+          <ol class="list-decimal pl-5 mt-1 space-y-1">
+            <li>Open the link in Safari.</li>
+            <li>Tap the Share button.</li>
+            <li>Choose <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li>
+          </ol>
+        </section>
+        <section class="rounded-xl bg-gray-950/70 border border-gray-800 p-3">
+          <h4 class="font-semibold text-gray-100">Android (use Chrome)</h4>
+          <ol class="list-decimal pl-5 mt-1 space-y-1">
+            <li>Open the link in Chrome.</li>
+            <li>Tap the ⋮ menu.</li>
+            <li>Choose <strong>Install app</strong> (or <strong>Add to Home screen</strong>).</li>
+          </ol>
+        </section>
+      </div>
+
+      <section class="rounded-xl bg-amber-950/30 border border-amber-900/40 p-3 text-xs text-amber-100/90" aria-labelledby="moveRecordsTitle">
+        <h4 id="moveRecordsTitle" class="font-semibold text-amber-100">Moving your records to another device</h4>
+        <p class="mt-1 text-[11px] text-amber-200/90">Records live only in the browser where you entered them, so a newly installed app starts empty (or with demo data). To carry them over:</p>
+        <ol class="list-decimal pl-5 mt-1.5 space-y-1 text-[11px]">
+          <li>On the device that has your records, open <strong>Security &amp; Backup</strong> and choose <strong>Share</strong> or <strong>Download</strong> under Encrypted Backup. Pick a passphrase you will remember.</li>
+          <li>Send the file to your other device (AirDrop, email, a message to yourself, or a cloud drive).</li>
+          <li>On the other device, open BetTax, go to <strong>Security &amp; Backup</strong>, and restore the file with the same passphrase.</li>
+        </ol>
+        <button id="installOpenBackupBtn" type="button" class="mt-2 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-800 hover:bg-amber-700 text-white cursor-pointer">Open Security &amp; Backup</button>
+      </section>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="app.js"></script>
+</body>
+</html>

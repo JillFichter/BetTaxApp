@@ -1,0 +1,13 @@
+Date,Platform,Market,Category,Type,Stake,Odds,Outcome,Payout,Net Profit,Withholding
+7/12/2026,kalshi,Will US unemployment rate exceed 4.8% in December?,Economics & Fed,Event Contract,700,160,won,1820,1120,0
+7/15/2026,draftkings,Green Bay Packers -4.5 vs Chicago Bears,NFL Football,Point Spread,800,-110,won,1527.27,727.27,0
+7/18/2026,fanduel,5-Leg MLB Home Run Parlay,MLB Baseball,Parlay,40,2500,won,1040,1000,0
+7/22/2026,betmgm,Golden State Warriors vs LA Lakers (Over 228.5),NBA Basketball,Game Total,500,-110,lost,0,-500,0
+7/28/2026,kalshi,Will CPI YoY be below 2.5% in Q1 2027?,Economics & Fed,Event Contract,1000,190,won,2900,1900,0
+8/2/2026,polymarket,"Will Ethereum exceed $8,000 before 2027?",Crypto Markets,Binary Option (USDC),550,55¢ (Yes),won,1000,450,0
+8/6/2026,draftkings,Baltimore Ravens Moneyline vs Cincinnati Bengals,NFL Football,Moneyline,1200,-125,won,2160,960,0
+8/11/2026,fanduel,6-Leg College Football Parlay,College Football,Parlay,20,50000,won,10020,10000,2400
+8/15/2026,kalshi,Will the Fed hold rates steady in January 2027?,Economics & Fed,Event Contract,900,-130,lost,0,-900,0
+8/19/2026,betmgm,Boston Celtics -7.5 vs Miami Heat,NBA Basketball,Point Spread,700,-110,won,1336.36,636.36,0
+8/24/2026,polymarket,Will Republicans control the House after 2026 elections?,Politics,Binary Option (USDC),750,62¢ (Yes),lost,0,-750,0
+
